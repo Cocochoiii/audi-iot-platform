@@ -1,0 +1,32 @@
+{
+  "dashboard": {
+    "title": "Audi IoT Fleet Overview",
+    "uid": "fleet-overview",
+    "panels": [
+      {
+        "title": "Active Vehicles",
+        "type": "stat",
+        "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+        "targets": [{"expr": "fleet_active_vehicles_total"}]
+      },
+      {
+        "title": "Telemetry Ingestion Rate",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+        "targets": [{"expr": "rate(telemetry_messages_total[5m])"}]
+      },
+      {
+        "title": "API Response Time",
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+        "targets": [{"expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))"}]
+      },
+      {
+        "title": "Alert Count by Severity",
+        "type": "piechart",
+        "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0},
+        "targets": [{"expr": "alerts_active_total"}]
+      }
+    ]
+  }
+}

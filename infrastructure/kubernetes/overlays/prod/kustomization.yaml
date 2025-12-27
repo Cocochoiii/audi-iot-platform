@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: audi-iot
+resources:
+  - ../../base
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 5
+    target:
+      kind: Deployment
+      name: api
+  - patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: "1Gi"
+      - op: add
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: "4Gi"
+    target:
+      kind: Deployment
+      name: api
+configMapGenerator:
+  - name: api-config
+    literals:
+      - ENVIRONMENT=production
+      - LOG_LEVEL=WARNING

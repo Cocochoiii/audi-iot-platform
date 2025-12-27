@@ -1,0 +1,180 @@
+# =============================================================================
+# Audi IoT Platform - Docker Compose
+# Enterprise Production Configuration
+# =============================================================================
+
+version: '3.9'
+
+services:
+  # ============= Frontend =============
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+      - frontend
+    networks:
+      - frontend
+
+  frontend:
+    build: ./frontend
+    expose:
+      - "80"
+    networks:
+      - frontend
+
+  # ============= API =============
+  api:
+    build: ./backend
+    expose:
+      - "8000"
+    environment:
+      - ENVIRONMENT=production
+      - DATABASE_URL=postgresql+asyncpg://audi:password@postgres:5432/audi_iot
+      - REDIS_URL=redis://redis:6379/0
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+    networks:
+      - frontend
+      - backend
+      - data
+
+  # ============= Workers =============
+  celery-worker:
+    build: ./backend
+    command: celery -A src.tasks.celery_app worker -l info -Q default,high_priority
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://audi:password@postgres:5432/audi_iot
+      - REDIS_URL=redis://redis:6379/1
+    depends_on:
+      - redis
+      - postgres
+    deploy:
+      replicas: 2
+    networks:
+      - backend
+      - data
+
+  celery-beat:
+    build: ./backend
+    command: celery -A src.tasks.celery_app beat -l info
+    environment:
+      - REDIS_URL=redis://redis:6379/1
+    depends_on:
+      - redis
+    networks:
+      - backend
+
+  # ============= Databases =============
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: audi
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: audi_iot
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U audi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - data
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: audi
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: telemetry
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+    networks:
+      - data
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - data
+
+  # ============= Kafka =============
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+    networks:
+      - kafka
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper
+    networks:
+      - kafka
+      - data
+
+  # ============= Monitoring =============
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infrastructure/monitoring/prometheus:/etc/prometheus
+      - prometheus_data:/prometheus
+    command: --config.file=/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:latest
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - grafana_data:/var/lib/grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3001:3000"
+    networks:
+      - monitoring
+
+networks:
+  frontend:
+  backend:
+  data:
+  kafka:
+  monitoring:
+
+volumes:
+  postgres_data:
+  timescale_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: audi-iot
+  labels:
+    istio-injection: enabled
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: audi-iot-api
+  namespace: audi-iot
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: audi-iot-quota
+  namespace: audi-iot
+spec:
+  hard:
+    requests.cpu: "50"
+    requests.memory: 100Gi
+    limits.cpu: "100"
+    limits.memory: 200Gi
+    pods: "200"

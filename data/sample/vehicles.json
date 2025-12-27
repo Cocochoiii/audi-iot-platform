@@ -1,0 +1,5 @@
+[
+  {"vin": "WAUZZZ8V5KA000001", "make": "Audi", "model": "e-tron GT", "year": 2024, "status": "active"},
+  {"vin": "WAUZZZ8V5KA000002", "make": "Audi", "model": "Q8 e-tron", "year": 2024, "status": "active"},
+  {"vin": "WAUZZZ8V5KA000003", "make": "Audi", "model": "RS e-tron GT", "year": 2024, "status": "maintenance"}
+]
